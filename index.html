@@ -129,7 +129,7 @@ button, input { font-family: inherit; }
   gap: 14px;
   min-width: 0;
 }
-.card-top { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.card-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .count { font-variant-numeric: tabular-nums; }
 
 .pick { position: relative; }
@@ -269,7 +269,7 @@ button, input { font-family: inherit; }
 .rest-bar span { display: block; height: 100%; width: 0; background: var(--accent); }
 .rest-skip {
   height: 40px;
-  padding: 0 18px;
+  padding: 0 14px;
   border: 1.5px solid var(--line);
   border-radius: 999px;
   background: transparent;
@@ -280,6 +280,49 @@ button, input { font-family: inherit; }
   text-transform: uppercase;
   cursor: pointer;
 }
+
+.card-top-r { display: flex; align-items: center; gap: 10px; }
+.chip {
+  height: 34px;
+  padding: 0 12px;
+  border: 1.5px solid var(--field);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink);
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.restset { display: flex; flex-direction: column; gap: 8px; }
+.chips { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+.chipopt {
+  height: 40px;
+  min-width: 0;
+  padding: 0;
+  border: 1.5px solid var(--field);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink);
+  font-size: 0.8rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.chipopt[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--bg); }
+.rest-btns { display: flex; gap: 8px; }
+
+.chartbox { display: flex; flex-direction: column; gap: 6px; }
+.chart { width: 100%; height: auto; display: block; }
+.chart text { fill: var(--muted); font-family: var(--font); font-size: 11px; font-variant-numeric: tabular-nums; }
+.chart .grid { stroke: var(--field); stroke-width: 1; stroke-dasharray: 3 3; }
+.chart .ln { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.chart .pt { fill: var(--card); stroke: var(--accent); stroke-width: 2; }
+.chart .pt.last { fill: var(--accent); }
+
+.backup { display: flex; flex-direction: column; gap: 12px; margin-top: 10px; padding-top: 20px; border-top: 1px solid var(--card-line); }
 
 @media (prefers-reduced-motion: reduce) {
   .bar span, .tick .dot { transition: none; }
@@ -309,19 +352,36 @@ body { margin: 0; }
     <div class="bar" aria-hidden="true"><span id="barFill"></span></div>
   </section>
 
+  <div class="restset" role="group" aria-label="Rest timer length">
+    <span class="label">Rest timer</span>
+    <div class="chips" id="restChips"></div>
+  </div>
+
   <div id="list"></div>
 
   <div class="finish">
     <button type="button" class="pill primary" id="finishBtn">Finish workout</button>
     <p class="note" id="finishNote" role="status"></p>
   </div>
+
+  <section class="backup" aria-labelledby="backupH">
+    <span class="label" id="backupH">Backup</span>
+    <p class="meta">Save your workouts to a file, or restore them on a new phone.</p>
+    <button type="button" class="pill" id="exportBtn">Export backup</button>
+    <button type="button" class="pill" id="restoreBtn">Restore from file</button>
+    <input type="file" id="restoreFile" accept=".json,application/json" hidden>
+    <p class="note" id="backupNote" role="status"></p>
+  </section>
 </main>
 
 <aside class="rest" id="rest" hidden role="timer">
   <div class="rest-in">
     <div class="rest-text"><span class="label" id="restLabel">Rest</span><span class="rest-time" id="restTime">2:00</span></div>
     <div class="rest-bar" aria-hidden="true"><span id="restFill"></span></div>
-    <button type="button" class="rest-skip" id="restSkip">Skip</button>
+    <div class="rest-btns">
+      <button type="button" class="rest-skip" id="restAdd">+30s</button>
+      <button type="button" class="rest-skip" id="restSkip">Skip</button>
+    </div>
   </div>
 </aside>
 
@@ -348,6 +408,7 @@ body { margin: 0; }
   var LIFT_NAMES = {};
   LIFTS.forEach(function (g) { g[1].forEach(function (n) { LIFT_NAMES[n] = true; }); });
   var LS_KEY = 'liftlog.v1';
+  var REST_CHOICES = [0, 60, 90, 120, 180];
 
   function blankSets(n) {
     var a = [];
@@ -360,7 +421,7 @@ body { margin: 0; }
       days[d[0]] = [];
       for (var i = 0; i < SLOTS; i++) days[d[0]].push({ name: '', sets: blankSets() });
     });
-    return { v: 2, updatedAt: 0, days: days, history: {} };
+    return { v: 2, updatedAt: 0, days: days, history: {}, settings: { rest: 120 } };
   }
   function normalize(s) {
     var f = fresh();
@@ -383,6 +444,8 @@ body { margin: 0; }
     });
     f.history = s.history && typeof s.history === 'object' ? s.history : {};
     f.updatedAt = Number(s.updatedAt) || 0;
+    var savedRest = Number(s.settings && s.settings.rest);
+    if (REST_CHOICES.indexOf(savedRest) >= 0) f.settings.rest = savedRest;
     return f;
   }
 
@@ -422,6 +485,11 @@ body { margin: 0; }
     var a = state.history[histKey(name)];
     return Array.isArray(a) && a.length ? a[a.length - 1] : null;
   }
+  function allSessions(name) {
+    if (!name.trim()) return [];
+    var a = state.history[histKey(name)];
+    return Array.isArray(a) ? a : [];
+  }
   function sessions(name) {
     if (!name.trim()) return [];
     var a = state.history[histKey(name)];
@@ -443,6 +511,58 @@ body { margin: 0; }
       if (p.length > 2) v = p[0] + '.' + p.slice(1).join('');
     }
     return v.slice(0, 6);
+  }
+
+  /* ---------- progress chart ---------- */
+  function fmtNum(n) { return String(Math.round(n * 100) / 100); }
+  function svgEl(tag, attrs) {
+    var el = document.createElementNS('http://www.w3.org/2000/svg', tag);
+    Object.keys(attrs || {}).forEach(function (k) { el.setAttribute(k, attrs[k]); });
+    return el;
+  }
+  function buildChart(name) {
+    var pts = [];
+    allSessions(name).forEach(function (s) {
+      var top = 0;
+      (Array.isArray(s.sets) ? s.sets : []).forEach(function (x) {
+        var v = parseFloat(x.kg);
+        if (v > top) top = v;
+      });
+      if (top > 0) pts.push({ d: s.d, v: top });
+    });
+    if (pts.length < 2) return null;
+    var W = 320, H = 124, L = 38, R = 14, T = 16, B = 24;
+    var vals = pts.map(function (p) { return p.v; });
+    var lo = Math.min.apply(null, vals), hi = Math.max.apply(null, vals);
+    var pad = hi === lo ? 2.5 : (hi - lo) * 0.12;
+    var ymin = lo - pad, ymax = hi + pad;
+    function X(i) { return L + (W - L - R) * i / (pts.length - 1); }
+    function Y(v) { return T + (H - T - B) * (1 - (v - ymin) / (ymax - ymin)); }
+    var svg = svgEl('svg', {
+      viewBox: '0 0 ' + W + ' ' + H,
+      class: 'chart',
+      role: 'img',
+      'aria-label': 'Top set weight over ' + pts.length + ' sessions, from ' + fmtNum(pts[0].v) + ' to ' + fmtNum(pts[pts.length - 1].v) + ' kilograms'
+    });
+    [hi, lo].forEach(function (v, idx) {
+      if (idx === 1 && lo === hi) return;
+      svg.append(svgEl('line', { class: 'grid', x1: L, x2: W - R, y1: Y(v), y2: Y(v) }));
+      var t = svgEl('text', { x: L - 6, y: Y(v) + 3, 'text-anchor': 'end' });
+      t.textContent = fmtNum(v);
+      svg.append(t);
+    });
+    svg.append(svgEl('polyline', { class: 'ln', points: pts.map(function (p, i) { return X(i).toFixed(1) + ',' + Y(p.v).toFixed(1); }).join(' ') }));
+    pts.forEach(function (p, i) {
+      var isLast = i === pts.length - 1;
+      svg.append(svgEl('circle', { class: 'pt' + (isLast ? ' last' : ''), cx: X(i).toFixed(1), cy: Y(p.v).toFixed(1), r: isLast ? 4.5 : 3 }));
+    });
+    var t1 = svgEl('text', { x: L, y: H - 6, 'text-anchor': 'start' });
+    t1.textContent = fmtDate(pts[0].d);
+    svg.append(t1);
+    var t2 = svgEl('text', { x: W - R, y: H - 6, 'text-anchor': 'end' });
+    t2.textContent = fmtDate(pts[pts.length - 1].d);
+    svg.append(t2);
+    return svg;
   }
 
   /* ---------- saving ---------- */
@@ -543,6 +663,15 @@ body { margin: 0; }
     var rows = [];
 
     var count = h('span', { class: 'label count' });
+    var repeatBtn = h('button', { type: 'button', class: 'chip', text: 'Repeat last' });
+    repeatBtn.hidden = true;
+    repeatBtn.addEventListener('click', function () {
+      var lastS = lastSession(ex.name);
+      if (!lastS || !Array.isArray(lastS.sets) || !lastS.sets.length) return;
+      ex.sets = lastS.sets.map(function (x) { return { kg: String(x.kg || ''), reps: String(x.reps || ''), rpe: '', done: false }; });
+      touch();
+      redo();
+    });
     function refreshCount() {
       var n = ex.sets.filter(function (s) { return s.done; }).length;
       count.textContent = n + ' / ' + ex.sets.length + ' done';
@@ -570,6 +699,7 @@ body { margin: 0; }
 
     function paintHistory() {
       var last = lastSession(ex.name);
+      repeatBtn.hidden = !last;
       rows.forEach(function (r, si) {
         var ls = last && last.sets[si];
         r.kg.placeholder = ls && ls.kg ? ls.kg : '';
@@ -584,6 +714,8 @@ body { margin: 0; }
         }));
         return;
       }
+      var chart = buildChart(ex.name);
+      if (chart) histBox.append(h('div', { class: 'chartbox' }, h('span', { class: 'label', text: 'Top set weight (kg)' }), chart));
       ss.forEach(function (s) {
         var chips = h('span', { class: 'hsets' });
         (Array.isArray(s.sets) ? s.sets : []).forEach(function (x) {
@@ -659,7 +791,7 @@ body { margin: 0; }
     });
 
     var card = h('article', { class: 'card', 'aria-label': 'Exercise ' + (i + 1) },
-      h('div', { class: 'card-top' }, h('span', { class: 'label', text: 'Exercise ' + (i + 1) }), count),
+      h('div', { class: 'card-top' }, h('span', { class: 'label', text: 'Exercise ' + (i + 1) }), h('span', { class: 'card-top-r' }, repeatBtn, count)),
       h('div', { class: 'pick' }, nameInput),
       setsBox,
       h('div', { class: 'actions' }, addBtn, histBtn, removeBtn),
@@ -676,7 +808,7 @@ body { margin: 0; }
     list.replaceChildren();
     for (var i = 0; i < SLOTS; i++) list.append(buildCard(sel, i));
   }
-  function renderAll() { renderTabs(); updateHead(); renderList(); }
+  function renderAll() { renderTabs(); updateHead(); renderRestChips(); renderList(); }
 
   /* ---------- finish workout ---------- */
   var finishBtn = $('finishBtn');
@@ -716,7 +848,7 @@ body { margin: 0; }
   });
 
   /* ---------- rest timer ---------- */
-  var REST_SECONDS = 120;
+  var restTotal = 120;
   var restEl = $('rest');
   var restTime = $('restTime');
   var restFill = $('restFill');
@@ -761,7 +893,7 @@ body { margin: 0; }
   function paintRest() {
     var left = Math.max(0, Math.ceil((restEnd - Date.now()) / 1000));
     restTime.textContent = fmtClock(left);
-    restFill.style.width = (100 - left / REST_SECONDS * 100) + '%';
+    restFill.style.width = (100 - left / restTotal * 100) + '%';
     if (left === 0) {
       clearInterval(restTick);
       restTick = null;
@@ -772,16 +904,131 @@ body { margin: 0; }
     }
   }
   function startRest() {
+    var secs = state.settings.rest;
+    if (!secs) return;
     prepAudio();
     clearInterval(restTick);
     clearTimeout(restHide);
-    restEnd = Date.now() + REST_SECONDS * 1000;
+    restTotal = secs;
+    restEnd = Date.now() + secs * 1000;
     restLabel.textContent = 'Rest';
     restEl.hidden = false;
     paintRest();
     restTick = setInterval(paintRest, 250);
   }
   $('restSkip').addEventListener('click', stopRest);
+  function addRest() {
+    if (restEl.hidden) return;
+    if (restTick) {
+      restEnd += 30000;
+      restTotal += 30;
+      paintRest();
+      return;
+    }
+    clearTimeout(restHide);
+    restTotal = 30;
+    restEnd = Date.now() + 30000;
+    restLabel.textContent = 'Rest';
+    paintRest();
+    restTick = setInterval(paintRest, 250);
+  }
+  $('restAdd').addEventListener('click', addRest);
+
+  function renderRestChips() {
+    var box = $('restChips');
+    box.replaceChildren();
+    REST_CHOICES.forEach(function (secs) {
+      box.append(h('button', {
+        type: 'button',
+        class: 'chipopt',
+        'aria-pressed': state.settings.rest === secs ? 'true' : 'false',
+        text: secs ? fmtClock(secs) : 'Off',
+        onclick: function () {
+          state.settings.rest = secs;
+          if (!secs) stopRest();
+          touch();
+          renderRestChips();
+        }
+      }));
+    });
+  }
+
+  /* ---------- backup ---------- */
+  var backupNote = $('backupNote');
+  var restoreBtn = $('restoreBtn');
+  var fileInput = $('restoreFile');
+  var pendingRestore = null;
+  var restoreTimer = null;
+
+  function saveFile(name, text) {
+    var c = window.claude;
+    if (c && c.use) {
+      return c.use('downloads').then(function (dl) {
+        if (!dl) throw new Error('unavailable');
+        return dl.save({ filename: name, data: text });
+      });
+    }
+    var url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = name;
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+    return Promise.resolve({ status: 'saved' });
+  }
+  $('exportBtn').addEventListener('click', function () {
+    var payload = JSON.stringify({ app: 'lift-log', exportedAt: new Date().toISOString(), state: state }, null, 1);
+    saveFile('lift-log-backup-' + isoToday() + '.json', payload).then(function () {
+      backupNote.textContent = 'Backup created. Keep the file somewhere safe, like Files or your email.';
+    }, function (err) {
+      backupNote.textContent = err && err.code === 'declined'
+        ? 'Backup cancelled.'
+        : 'Saving a file is not available in this view. Open the app in a browser to export.';
+    });
+  });
+
+  function clearPending() {
+    pendingRestore = null;
+    clearTimeout(restoreTimer);
+    restoreBtn.textContent = 'Restore from file';
+  }
+  restoreBtn.addEventListener('click', function () {
+    if (pendingRestore) {
+      state = pendingRestore;
+      clearPending();
+      touch();
+      renderAll();
+      backupNote.textContent = 'Backup restored.';
+      return;
+    }
+    fileInput.value = '';
+    fileInput.click();
+  });
+  fileInput.addEventListener('change', function () {
+    var f = fileInput.files && fileInput.files[0];
+    if (!f) return;
+    var reader = new FileReader();
+    reader.onload = function () {
+      try {
+        var data = JSON.parse(String(reader.result));
+        var src = data && data.state ? data.state : data;
+        if (!src || typeof src !== 'object' || !src.days) throw new Error('shape');
+        pendingRestore = normalize(src);
+        var lifts = Object.keys(pendingRestore.history).length;
+        restoreBtn.textContent = 'Tap again to replace my data';
+        backupNote.textContent = 'Backup found with history for ' + lifts + (lifts === 1 ? ' lift' : ' lifts') + '. Tapping again replaces what is on this device.';
+        clearTimeout(restoreTimer);
+        restoreTimer = setTimeout(function () { clearPending(); backupNote.textContent = ''; }, 10000);
+      } catch (e) {
+        clearPending();
+        backupNote.textContent = 'That file is not a Lift Log backup.';
+      }
+    };
+    reader.onerror = function () { backupNote.textContent = 'Could not read that file.'; };
+    reader.readAsText(f);
+  });
 
   renderAll();
   initRemote();
