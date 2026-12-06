@@ -1,0 +1,1038 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Lift Log</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: one phone-width column. Day strip on top, six outlined lift cards, one finish action at the bottom. */
+:root {
+  --bg: #f6f5f4;
+  --card: #ffffff;
+  --card-line: #e9e6e5;
+  --ink: #2b1f1e;
+  --muted: #7a6b68;
+  --line: #bdb4b2;
+  --field: #d4cecd;
+  --well: #e8e7e9;
+  --circle-line: #a69d9c;
+  --accent: #c28a6c;
+  --accent-ink: #2b1f1e;
+  --font: "Hanken Grotesk", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #161211;
+    --card: #201a19;
+    --card-line: #2f2725;
+    --ink: #f3ebe8;
+    --muted: #a99b97;
+    --line: #5a4e4c;
+    --field: #4a3f3d;
+    --well: #2d2625;
+    --circle-line: #6f6361;
+    --accent: #cf9576;
+    --accent-ink: #1d1514;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #161211;
+  --card: #201a19;
+  --card-line: #2f2725;
+  --ink: #f3ebe8;
+  --muted: #a99b97;
+  --line: #5a4e4c;
+  --field: #4a3f3d;
+  --well: #2d2625;
+  --circle-line: #6f6361;
+  --accent: #cf9576;
+  --accent-ink: #1d1514;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font);
+  font-size: 16px;
+  line-height: 1.4;
+  padding-block: 20px 120px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  -webkit-text-size-adjust: 100%;
+}
+button, input { font-family: inherit; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.wrap { max-width: 520px; margin-inline: auto; display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+
+.label {
+  font-size: 0.72rem;
+  font-weight: 500;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.top { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.status { font-size: 0.75rem; color: var(--muted); }
+
+.days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.day-btn {
+  position: relative;
+  height: 48px;
+  min-width: 0;
+  padding: 0;
+  border: 1.5px solid var(--field);
+  border-radius: 14px;
+  background: transparent;
+  color: var(--ink);
+  font-size: 0.72rem;
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.day-btn[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--bg); }
+.day-btn.today::after {
+  content: "";
+  position: absolute;
+  bottom: 6px;
+  left: 50%;
+  width: 4px;
+  height: 4px;
+  margin-left: -2px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.dayhead { display: flex; flex-direction: column; gap: 6px; }
+.dayhead h1 { margin: 0; font-size: 2.1rem; font-weight: 600; letter-spacing: -0.015em; line-height: 1.1; text-wrap: balance; }
+.meta { margin: 0; font-size: 0.9rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.bar { height: 6px; border-radius: 99px; background: var(--well); overflow: hidden; margin-top: 4px; }
+.bar span { display: block; height: 100%; width: 0; background: var(--accent); transition: width 0.25s ease; }
+
+#list { display: flex; flex-direction: column; gap: 14px; }
+
+.card {
+  background: var(--card);
+  border: 1px solid var(--card-line);
+  border-radius: 28px;
+  padding: 18px 16px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+.card-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.count { font-variant-numeric: tabular-nums; }
+
+.pick { position: relative; }
+.pick::after {
+  content: "";
+  position: absolute;
+  right: 20px;
+  top: 50%;
+  width: 8px;
+  height: 8px;
+  margin-top: -6px;
+  border-right: 2px solid var(--muted);
+  border-bottom: 2px solid var(--muted);
+  transform: rotate(45deg);
+  pointer-events: none;
+}
+.name {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  min-width: 0;
+  height: 50px;
+  padding: 0 46px 0 16px;
+  border: 1.5px solid var(--field);
+  border-radius: 16px;
+  background: transparent;
+  color: var(--ink);
+  font-size: 1.05rem;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+.name.empty { color: var(--muted); font-weight: 500; }
+.name option, .name optgroup { color: var(--ink); background: var(--card); font-weight: 500; }
+
+.sets { display: flex; flex-direction: column; gap: 8px; }
+.row {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr) minmax(0, 1fr) 40px;
+  gap: 8px;
+  align-items: center;
+}
+.row.head { margin-bottom: 0; }
+.row.head .label { text-align: center; font-size: 0.68rem; }
+.row.head .label:first-child { text-align: left; }
+.setno { font-weight: 500; font-variant-numeric: tabular-nums; }
+
+.num {
+  width: 100%;
+  min-width: 0;
+  height: 46px;
+  padding: 0 6px;
+  border: 1.5px solid var(--field);
+  border-radius: 14px;
+  background: transparent;
+  color: var(--ink);
+  font-size: 1rem;
+  font-weight: 500;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.num::placeholder { color: var(--muted); opacity: 0.55; }
+.row.done .num { border-color: var(--accent); }
+
+.tick { width: 40px; height: 40px; padding: 0; border: 0; background: transparent; display: grid; place-items: center; cursor: pointer; }
+.tick .dot {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 2px solid var(--circle-line);
+  background: var(--well);
+  display: grid;
+  place-items: center;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+.tick svg { opacity: 0; }
+.tick path { stroke: var(--accent-ink); }
+.tick[aria-pressed="true"] .dot { background: var(--accent); border-color: var(--accent); }
+.tick[aria-pressed="true"] svg { opacity: 1; }
+
+.actions { display: flex; flex-direction: column; gap: 12px; }
+.pill {
+  width: 100%;
+  height: 52px;
+  border: 1.5px solid var(--line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink);
+  font-size: 0.8rem;
+  font-weight: 500;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.pill.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 700; }
+.link {
+  align-self: center;
+  padding: 8px 12px;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.link[disabled] { opacity: 0.35; cursor: default; }
+
+.hist { display: flex; flex-direction: column; gap: 10px; padding-top: 2px; }
+.hist[hidden] { display: none; }
+.hrow { display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: 10px; align-items: baseline; }
+.hdate { font-size: 0.8rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.hsets { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 0.85rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.hnone { margin: 0; font-size: 0.85rem; color: var(--muted); }
+
+.finish { display: flex; flex-direction: column; gap: 10px; margin-top: 6px; }
+.note { margin: 0; text-align: center; font-size: 0.85rem; color: var(--muted); min-height: 1.2em; }
+
+.rest {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 20;
+  background: var(--card);
+  border-top: 1px solid var(--card-line);
+  padding-top: 12px;
+  padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.rest-in { max-width: 520px; margin-inline: auto; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 14px; align-items: center; }
+.rest-text { display: flex; flex-direction: column; min-width: 56px; }
+.rest-time { font-size: 1.6rem; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.rest-bar { height: 6px; border-radius: 99px; background: var(--well); overflow: hidden; }
+.rest-bar span { display: block; height: 100%; width: 0; background: var(--accent); }
+.rest-skip {
+  height: 40px;
+  padding: 0 14px;
+  border: 1.5px solid var(--line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink);
+  font-size: 0.75rem;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.card-top-r { display: flex; align-items: center; gap: 10px; }
+.chip {
+  height: 34px;
+  padding: 0 12px;
+  border: 1.5px solid var(--field);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink);
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.restset { display: flex; flex-direction: column; gap: 8px; }
+.chips { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+.chipopt {
+  height: 40px;
+  min-width: 0;
+  padding: 0;
+  border: 1.5px solid var(--field);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink);
+  font-size: 0.8rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.chipopt[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--bg); }
+.rest-btns { display: flex; gap: 8px; }
+
+.chartbox { display: flex; flex-direction: column; gap: 6px; }
+.chart { width: 100%; height: auto; display: block; }
+.chart text { fill: var(--muted); font-family: var(--font); font-size: 11px; font-variant-numeric: tabular-nums; }
+.chart .grid { stroke: var(--field); stroke-width: 1; stroke-dasharray: 3 3; }
+.chart .ln { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.chart .pt { fill: var(--card); stroke: var(--accent); stroke-width: 2; }
+.chart .pt.last { fill: var(--accent); }
+
+.backup { display: flex; flex-direction: column; gap: 12px; margin-top: 10px; padding-top: 20px; border-top: 1px solid var(--card-line); }
+
+@media (prefers-reduced-motion: reduce) {
+  .bar span, .tick .dot { transition: none; }
+}
+</style>
+<style>
+/* Standalone reset (the Claude viewer supplied these before) */
+:root { color-scheme: light; padding: env(safe-area-inset-top, 0px) 0 env(safe-area-inset-bottom, 0px); }
+body { margin: 0; }
+[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+
+<main class="wrap">
+  <header class="top">
+    <span class="label">Lift log</span>
+    <span class="status" id="status" role="status">Saved on this device</span>
+  </header>
+
+  <nav class="days" id="days" aria-label="Training day"></nav>
+
+  <section class="dayhead" aria-live="polite">
+    <span class="label" id="dayLabel"></span>
+    <h1 id="dayName"></h1>
+    <p class="meta" id="dayMeta"></p>
+    <div class="bar" aria-hidden="true"><span id="barFill"></span></div>
+  </section>
+
+  <div class="restset" role="group" aria-label="Rest timer length">
+    <span class="label">Rest timer</span>
+    <div class="chips" id="restChips"></div>
+  </div>
+
+  <div id="list"></div>
+
+  <div class="finish">
+    <button type="button" class="pill primary" id="finishBtn">Finish workout</button>
+    <p class="note" id="finishNote" role="status"></p>
+  </div>
+
+  <section class="backup" aria-labelledby="backupH">
+    <span class="label" id="backupH">Backup</span>
+    <p class="meta">Save your workouts to a file, or restore them on a new phone.</p>
+    <button type="button" class="pill" id="exportBtn">Export backup</button>
+    <button type="button" class="pill" id="restoreBtn">Restore from file</button>
+    <input type="file" id="restoreFile" accept=".json,application/json" hidden>
+    <p class="note" id="backupNote" role="status"></p>
+  </section>
+</main>
+
+<aside class="rest" id="rest" hidden role="timer">
+  <div class="rest-in">
+    <div class="rest-text"><span class="label" id="restLabel">Rest</span><span class="rest-time" id="restTime">2:00</span></div>
+    <div class="rest-bar" aria-hidden="true"><span id="restFill"></span></div>
+    <div class="rest-btns">
+      <button type="button" class="rest-skip" id="restAdd">+30s</button>
+      <button type="button" class="rest-skip" id="restSkip">Skip</button>
+    </div>
+  </div>
+</aside>
+
+<script>
+(function () {
+  var DAYS = [
+    ['mon', 'Mon', 'Monday'], ['tue', 'Tue', 'Tuesday'], ['wed', 'Wed', 'Wednesday'],
+    ['thu', 'Thu', 'Thursday'], ['fri', 'Fri', 'Friday'], ['sat', 'Sat', 'Saturday'], ['sun', 'Sun', 'Sunday']
+  ];
+  var SLOTS = 6;
+  var DEFAULT_SETS = 3;
+  var LIFTS = [
+    ['Chest', ['Flat barbell bench press', 'Incline barbell bench press', 'Decline bench press', 'Flat dumbbell press', 'Incline dumbbell press', 'Dumbbell fly', 'Cable fly', 'Chest press machine', 'Push-up', 'Chest dip']],
+    ['Back', ['Lat pulldown', 'Pull-up', 'Chin-up', 'Bent-over row', 'Seated cable row', 'One-arm dumbbell row', 'T-bar row', 'Chest-supported row', 'Straight-arm pulldown', 'Deadlift', 'Rack pull', 'Back extension']],
+    ['Shoulders', ['Overhead press', 'Seated dumbbell press', 'Arnold press', 'Lateral raise', 'Front raise', 'Rear delt fly', 'Face pull', 'Upright row', 'Barbell shrug', 'Dumbbell shrug']],
+    ['Biceps', ['Barbell curl', 'Dumbbell curl', 'Hammer curl', 'Incline dumbbell curl', 'Preacher curl', 'Cable curl', 'Concentration curl']],
+    ['Triceps', ['Close-grip bench press', 'Tricep pushdown', 'Overhead tricep extension', 'Skull crusher', 'Tricep dip', 'Bench dip', 'Tricep kickback']],
+    ['Quads', ['Back squat', 'Front squat', 'Goblet squat', 'Leg press', 'Hack squat', 'Bulgarian split squat', 'Walking lunge', 'Step-up', 'Leg extension']],
+    ['Hamstrings', ['Romanian deadlift', 'Stiff-leg deadlift', 'Lying leg curl', 'Seated leg curl', 'Good morning', 'Nordic curl']],
+    ['Glutes', ['Hip thrust', 'Glute bridge', 'Sumo deadlift', 'Reverse lunge', 'Cable pull-through', 'Cable kickback']],
+    ['Calves', ['Standing calf raise', 'Seated calf raise', 'Leg press calf raise']],
+    ['Core', ['Plank', 'Side plank', 'Hanging leg raise', 'Cable crunch', 'Ab wheel rollout', 'Russian twist', 'Crunch']]
+  ];
+  var LIFT_NAMES = {};
+  LIFTS.forEach(function (g) { g[1].forEach(function (n) { LIFT_NAMES[n] = true; }); });
+  var LS_KEY = 'liftlog.v1';
+  var REST_CHOICES = [0, 60, 90, 120, 180];
+
+  function blankSets(n) {
+    var a = [];
+    for (var i = 0; i < (n || DEFAULT_SETS); i++) a.push({ kg: '', reps: '', rpe: '', done: false });
+    return a;
+  }
+  function fresh() {
+    var days = {};
+    DAYS.forEach(function (d) {
+      days[d[0]] = [];
+      for (var i = 0; i < SLOTS; i++) days[d[0]].push({ name: '', sets: blankSets() });
+    });
+    return { v: 2, updatedAt: 0, days: days, history: {}, settings: { rest: 120 } };
+  }
+  function normalize(s) {
+    var f = fresh();
+    if (!s || typeof s !== 'object' || !s.days) return f;
+    DAYS.forEach(function (d) {
+      var src = Array.isArray(s.days[d[0]]) ? s.days[d[0]] : [];
+      for (var i = 0; i < SLOTS; i++) {
+        var e = src[i] || {};
+        var sets = Array.isArray(e.sets) && e.sets.length
+          ? e.sets.map(function (x) {
+              x = x || {};
+              return { kg: String(x.kg == null ? '' : x.kg), reps: String(x.reps == null ? '' : x.reps), rpe: String(x.rpe == null ? '' : x.rpe), done: !!x.done };
+            })
+          : blankSets();
+        if ((Number(s.v) || 1) < 2) {
+          while (sets.length > DEFAULT_SETS && !sets[sets.length - 1].kg && !sets[sets.length - 1].reps && !sets[sets.length - 1].rpe && !sets[sets.length - 1].done) sets.pop();
+        }
+        f.days[d[0]][i] = { name: String(e.name || ''), sets: sets };
+      }
+    });
+    f.history = s.history && typeof s.history === 'object' ? s.history : {};
+    f.updatedAt = Number(s.updatedAt) || 0;
+    var savedRest = Number(s.settings && s.settings.rest);
+    if (REST_CHOICES.indexOf(savedRest) >= 0) f.settings.rest = savedRest;
+    return f;
+  }
+
+  var state = fresh();
+  try {
+    var raw = localStorage.getItem(LS_KEY);
+    if (raw) state = normalize(JSON.parse(raw));
+  } catch (e) {}
+
+  var todayKey = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'][new Date().getDay()];
+  var sel = todayKey;
+  var histHidden = {};
+
+  function h(tag, props) {
+    var el = document.createElement(tag);
+    if (props) {
+      Object.keys(props).forEach(function (k) {
+        var v = props[k];
+        if (k === 'class') el.className = v;
+        else if (k === 'text') el.textContent = v;
+        else if (k.indexOf('on') === 0) el.addEventListener(k.slice(2), v);
+        else if (v !== false && v != null) el.setAttribute(k, v === true ? '' : v);
+      });
+    }
+    for (var i = 2; i < arguments.length; i++) {
+      var c = arguments[i];
+      if (c == null || c === false) continue;
+      el.append(c.nodeType ? c : document.createTextNode(String(c)));
+    }
+    return el;
+  }
+  function $(id) { return document.getElementById(id); }
+
+  function histKey(name) { return 'k:' + name.trim().toLowerCase().replace(/\s+/g, ' '); }
+  function lastSession(name) {
+    if (!name.trim()) return null;
+    var a = state.history[histKey(name)];
+    return Array.isArray(a) && a.length ? a[a.length - 1] : null;
+  }
+  function allSessions(name) {
+    if (!name.trim()) return [];
+    var a = state.history[histKey(name)];
+    return Array.isArray(a) ? a : [];
+  }
+  function sessions(name) {
+    if (!name.trim()) return [];
+    var a = state.history[histKey(name)];
+    return Array.isArray(a) ? a.slice(-3).reverse() : [];
+  }
+  function fmtDate(iso) {
+    var p = String(iso).split('-');
+    var d = new Date(+p[0], +p[1] - 1, +p[2]);
+    return isNaN(d) ? String(iso) : d.toLocaleDateString('en-AU', { day: 'numeric', month: 'short' });
+  }
+  function isoToday() {
+    var d = new Date();
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  }
+  function clean(v, decimal) {
+    v = v.replace(decimal ? /[^0-9.,]/g : /[^0-9]/g, '').replace(',', '.');
+    if (decimal) {
+      var p = v.split('.');
+      if (p.length > 2) v = p[0] + '.' + p.slice(1).join('');
+    }
+    return v.slice(0, 6);
+  }
+
+  /* ---------- progress chart ---------- */
+  function fmtNum(n) { return String(Math.round(n * 100) / 100); }
+  function svgEl(tag, attrs) {
+    var el = document.createElementNS('http://www.w3.org/2000/svg', tag);
+    Object.keys(attrs || {}).forEach(function (k) { el.setAttribute(k, attrs[k]); });
+    return el;
+  }
+  function buildChart(name) {
+    var pts = [];
+    allSessions(name).forEach(function (s) {
+      var top = 0;
+      (Array.isArray(s.sets) ? s.sets : []).forEach(function (x) {
+        var v = parseFloat(x.kg);
+        if (v > top) top = v;
+      });
+      if (top > 0) pts.push({ d: s.d, v: top });
+    });
+    if (pts.length < 2) return null;
+    var W = 320, H = 124, L = 38, R = 14, T = 16, B = 24;
+    var vals = pts.map(function (p) { return p.v; });
+    var lo = Math.min.apply(null, vals), hi = Math.max.apply(null, vals);
+    var pad = hi === lo ? 2.5 : (hi - lo) * 0.12;
+    var ymin = lo - pad, ymax = hi + pad;
+    function X(i) { return L + (W - L - R) * i / (pts.length - 1); }
+    function Y(v) { return T + (H - T - B) * (1 - (v - ymin) / (ymax - ymin)); }
+    var svg = svgEl('svg', {
+      viewBox: '0 0 ' + W + ' ' + H,
+      class: 'chart',
+      role: 'img',
+      'aria-label': 'Top set weight over ' + pts.length + ' sessions, from ' + fmtNum(pts[0].v) + ' to ' + fmtNum(pts[pts.length - 1].v) + ' kilograms'
+    });
+    [hi, lo].forEach(function (v, idx) {
+      if (idx === 1 && lo === hi) return;
+      svg.append(svgEl('line', { class: 'grid', x1: L, x2: W - R, y1: Y(v), y2: Y(v) }));
+      var t = svgEl('text', { x: L - 6, y: Y(v) + 3, 'text-anchor': 'end' });
+      t.textContent = fmtNum(v);
+      svg.append(t);
+    });
+    svg.append(svgEl('polyline', { class: 'ln', points: pts.map(function (p, i) { return X(i).toFixed(1) + ',' + Y(p.v).toFixed(1); }).join(' ') }));
+    pts.forEach(function (p, i) {
+      var isLast = i === pts.length - 1;
+      svg.append(svgEl('circle', { class: 'pt' + (isLast ? ' last' : ''), cx: X(i).toFixed(1), cy: Y(p.v).toFixed(1), r: isLast ? 4.5 : 3 }));
+    });
+    var t1 = svgEl('text', { x: L, y: H - 6, 'text-anchor': 'start' });
+    t1.textContent = fmtDate(pts[0].d);
+    svg.append(t1);
+    var t2 = svgEl('text', { x: W - R, y: H - 6, 'text-anchor': 'end' });
+    t2.textContent = fmtDate(pts[pts.length - 1].d);
+    svg.append(t2);
+    return svg;
+  }
+
+  /* ---------- saving ---------- */
+  var statusEl = $('status');
+  var remote = null;
+  var remoteReady = false;
+  var saveTimer = null;
+  var writing = false;
+  var dirty = false;
+
+  function setStatus(t) { statusEl.textContent = t; }
+  function saveLocal() { try { localStorage.setItem(LS_KEY, JSON.stringify(state)); } catch (e) {} }
+  function touch() {
+    state.updatedAt = Date.now();
+    setStatus('Saving…');
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(flush, 700);
+  }
+  function flush() {
+    clearTimeout(saveTimer);
+    saveLocal();
+    if (!remote) { setStatus('Saved on this device'); return Promise.resolve(); }
+    if (writing) { dirty = true; return Promise.resolve(); }
+    writing = true;
+    return remote.set({ json: JSON.stringify(state), updatedAt: state.updatedAt }).then(function () {
+      setStatus('Saved');
+    }, function () {
+      setStatus('Saved on this device');
+    }).then(function () {
+      writing = false;
+      if (dirty) { dirty = false; return flush(); }
+    });
+  }
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'hidden' && saveTimer) flush();
+  });
+
+  function initRemote() {
+    var c = window.claude;
+    if (!c || !c.use) return;
+    Promise.all([c.use('user'), c.use('db')]).then(function (r) {
+      var user = r[0], db = r[1];
+      if (!user || !db) return;
+      return user.id().then(function (uid) {
+        if (!uid) return;
+        var ref = db.collection('data/users/' + uid).doc('lifts');
+        var timeout = new Promise(function (_, rej) { setTimeout(function () { rej(new Error('timeout')); }, 10000); });
+        return Promise.race([ref.get(), timeout]).then(function (snap) {
+          var remoteUpdated = 0;
+          if (snap.exists) {
+            try {
+              var rs = normalize(JSON.parse(snap.data().json));
+              remoteUpdated = rs.updatedAt || 0;
+              if (remoteUpdated > state.updatedAt) { state = rs; saveLocal(); renderAll(); }
+            } catch (e) {}
+          }
+          remote = ref;
+          remoteReady = true;
+          setStatus('Saved');
+          if (state.updatedAt > remoteUpdated) flush();
+        });
+      });
+    }).catch(function () {});
+  }
+
+  /* ---------- rendering ---------- */
+  function renderTabs() {
+    var nav = $('days');
+    nav.replaceChildren();
+    DAYS.forEach(function (d) {
+      var b = h('button', {
+        type: 'button',
+        class: 'day-btn' + (d[0] === todayKey ? ' today' : ''),
+        'aria-pressed': d[0] === sel ? 'true' : 'false',
+        'aria-label': d[2] + (d[0] === todayKey ? ' (today)' : ''),
+        text: d[1],
+        onclick: function () { sel = d[0]; $('finishNote').textContent = ''; renderAll(); }
+      });
+      nav.append(b);
+    });
+  }
+  function updateHead() {
+    var d = DAYS.filter(function (x) { return x[0] === sel; })[0];
+    var exs = state.days[sel];
+    var total = 0, done = 0;
+    exs.forEach(function (e) { e.sets.forEach(function (s) { total++; if (s.done) done++; }); });
+    $('dayName').textContent = d[2];
+    $('dayLabel').textContent = sel === todayKey
+      ? 'Today · ' + new Date().toLocaleDateString('en-AU', { day: 'numeric', month: 'short' })
+      : 'Training day';
+    $('dayMeta').textContent = done + ' of ' + total + ' sets done';
+    $('barFill').style.width = (total ? Math.round(done / total * 100) : 0) + '%';
+  }
+
+  function buildCard(dkey, i) {
+    var ex = state.days[dkey][i];
+    var hkey = dkey + '-' + i;
+    var rows = [];
+
+    var count = h('span', { class: 'label count' });
+    var repeatBtn = h('button', { type: 'button', class: 'chip', text: 'Repeat last' });
+    repeatBtn.hidden = true;
+    repeatBtn.addEventListener('click', function () {
+      var lastS = lastSession(ex.name);
+      if (!lastS || !Array.isArray(lastS.sets) || !lastS.sets.length) return;
+      ex.sets = lastS.sets.map(function (x) { return { kg: String(x.kg || ''), reps: String(x.reps || ''), rpe: '', done: false }; });
+      touch();
+      redo();
+    });
+    function refreshCount() {
+      var n = ex.sets.filter(function (s) { return s.done; }).length;
+      count.textContent = n + ' / ' + ex.sets.length + ' done';
+      updateHead();
+    }
+
+    var nameInput = h('select', { class: 'name', id: 'n-' + dkey + '-' + i, 'aria-label': 'Lift ' + (i + 1) });
+    nameInput.append(h('option', { value: '', text: 'Choose a lift' }));
+    if (ex.name && !Object.prototype.hasOwnProperty.call(LIFT_NAMES, ex.name)) {
+      var savedGroup = h('optgroup', { label: 'Saved lifts' });
+      savedGroup.append(h('option', { value: ex.name, text: ex.name }));
+      nameInput.append(savedGroup);
+    }
+    LIFTS.forEach(function (g) {
+      var og = h('optgroup', { label: g[0] });
+      g[1].forEach(function (n) { og.append(h('option', { value: n, text: n })); });
+      nameInput.append(og);
+    });
+    nameInput.value = ex.name;
+    function markEmpty() { nameInput.classList.toggle('empty', !nameInput.value); }
+    markEmpty();
+
+    var histBox = h('div', { class: 'hist', id: 'hist-' + hkey });
+    histBox.hidden = !!histHidden[hkey];
+
+    function paintHistory() {
+      var last = lastSession(ex.name);
+      repeatBtn.hidden = !last;
+      rows.forEach(function (r, si) {
+        var ls = last && last.sets[si];
+        r.kg.placeholder = ls && ls.kg ? ls.kg : '';
+        r.reps.placeholder = ls && ls.reps ? ls.reps : '';
+      });
+      histBox.replaceChildren();
+      var ss = sessions(ex.name);
+      if (!ss.length) {
+        histBox.append(h('p', {
+          class: 'hnone',
+          text: ex.name.trim() ? 'No sessions logged for this lift yet. Finish a workout to start its history.' : 'Choose a lift to see its history.'
+        }));
+        return;
+      }
+      var chart = buildChart(ex.name);
+      if (chart) histBox.append(h('div', { class: 'chartbox' }, h('span', { class: 'label', text: 'Top set weight (kg)' }), chart));
+      ss.forEach(function (s) {
+        var chips = h('span', { class: 'hsets' });
+        (Array.isArray(s.sets) ? s.sets : []).forEach(function (x) {
+          chips.append(h('span', { text: (x.kg || '–') + ' kg × ' + (x.reps || '–') }));
+        });
+        histBox.append(h('div', { class: 'hrow' }, h('span', { class: 'hdate', text: fmtDate(s.d) }), chips));
+      });
+    }
+
+    nameInput.addEventListener('change', function () { ex.name = nameInput.value; markEmpty(); touch(); paintHistory(); });
+
+    var setsBox = h('div', { class: 'sets' });
+    setsBox.append(h('div', { class: 'row head', 'aria-hidden': 'true' },
+      h('span', { class: 'label', text: 'Set' }),
+      h('span', { class: 'label', text: 'Kg' }),
+      h('span', { class: 'label', text: 'Reps' }),
+      h('span')
+    ));
+
+    ex.sets.forEach(function (s, si) {
+      var base = dkey + '-' + i + '-' + si;
+      function field(prop, id, decimal, label) {
+        var inp = h('input', {
+          type: 'text',
+          class: 'num',
+          id: id + base,
+          inputmode: decimal ? 'decimal' : 'numeric',
+          autocomplete: 'off',
+          'aria-label': 'Set ' + (si + 1) + ' ' + label
+        });
+        inp.value = s[prop];
+        inp.addEventListener('input', function () {
+          var v = clean(inp.value, decimal);
+          if (v !== inp.value) inp.value = v;
+          s[prop] = v;
+          touch();
+        });
+        return inp;
+      }
+      var kg = field('kg', 'k-', true, 'kilograms');
+      var reps = field('reps', 'r-', false, 'reps');
+      var row = h('div', { class: 'row' + (s.done ? ' done' : '') });
+      var tick = h('button', { type: 'button', class: 'tick', 'aria-pressed': s.done ? 'true' : 'false', 'aria-label': 'Set ' + (si + 1) + ' done' });
+      tick.innerHTML = '<span class="dot"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>';
+      tick.addEventListener('click', function () {
+        s.done = !s.done;
+        tick.setAttribute('aria-pressed', s.done ? 'true' : 'false');
+        row.classList.toggle('done', s.done);
+        if (s.done) startRest();
+        refreshCount();
+        touch();
+      });
+      row.append(h('span', { class: 'setno', text: String(si + 1) }), kg, reps, tick);
+      setsBox.append(row);
+      rows.push({ kg: kg, reps: reps });
+    });
+
+    function redo() { card.replaceWith(buildCard(dkey, i)); }
+
+    var addBtn = h('button', {
+      type: 'button', class: 'pill', text: 'Add a set',
+      onclick: function () { ex.sets.push({ kg: '', reps: '', rpe: '', done: false }); touch(); redo(); }
+    });
+    var histBtn = h('button', { type: 'button', class: 'pill', text: histHidden[hkey] ? 'Show history' : 'Hide history' });
+    histBtn.addEventListener('click', function () {
+      histHidden[hkey] = !histHidden[hkey];
+      histBox.hidden = !!histHidden[hkey];
+      histBtn.textContent = histHidden[hkey] ? 'Show history' : 'Hide history';
+    });
+    var removeBtn = h('button', {
+      type: 'button', class: 'link', text: 'Remove last set', disabled: ex.sets.length <= 1,
+      onclick: function () { if (ex.sets.length > 1) { ex.sets.pop(); touch(); redo(); } }
+    });
+
+    var card = h('article', { class: 'card', 'aria-label': 'Exercise ' + (i + 1) },
+      h('div', { class: 'card-top' }, h('span', { class: 'label', text: 'Exercise ' + (i + 1) }), h('span', { class: 'card-top-r' }, repeatBtn, count)),
+      h('div', { class: 'pick' }, nameInput),
+      setsBox,
+      h('div', { class: 'actions' }, addBtn, histBtn, removeBtn),
+      histBox
+    );
+    paintHistory();
+    var n = ex.sets.filter(function (s) { return s.done; }).length;
+    count.textContent = n + ' / ' + ex.sets.length + ' done';
+    return card;
+  }
+
+  function renderList() {
+    var list = $('list');
+    list.replaceChildren();
+    for (var i = 0; i < SLOTS; i++) list.append(buildCard(sel, i));
+  }
+  function renderAll() { renderTabs(); updateHead(); renderRestChips(); renderList(); }
+
+  /* ---------- finish workout ---------- */
+  var finishBtn = $('finishBtn');
+  var armed = false;
+  var armTimer = null;
+  function disarm() { armed = false; finishBtn.textContent = 'Finish workout'; clearTimeout(armTimer); }
+  finishBtn.addEventListener('click', function () {
+    var note = $('finishNote');
+    if (!armed) {
+      armed = true;
+      finishBtn.textContent = 'Tap again to save and reset';
+      note.textContent = 'This logs filled sets to history and clears the day for next time.';
+      armTimer = setTimeout(function () { disarm(); note.textContent = ''; }, 5000);
+      return;
+    }
+    disarm();
+    var today = isoToday();
+    var saved = 0;
+    state.days[sel].forEach(function (ex) {
+      var name = ex.name.trim();
+      var filled = ex.sets.filter(function (s) { return s.kg || s.reps; });
+      if (!name || !filled.length) return;
+      var k = histKey(name);
+      var arr = Array.isArray(state.history[k]) ? state.history[k].filter(function (e) { return e.d !== today; }) : [];
+      arr.push({ d: today, sets: filled.map(function (s) { return { kg: s.kg, reps: s.reps }; }) });
+      state.history[k] = arr.slice(-30);
+      saved++;
+    });
+    if (!saved) {
+      note.textContent = 'Nothing to save yet. Choose a lift and add weight or reps to at least one set.';
+      return;
+    }
+    state.days[sel].forEach(function (ex) { ex.sets = blankSets(); });
+    touch();
+    renderAll();
+    $('finishNote').textContent = 'Saved ' + saved + (saved === 1 ? ' lift' : ' lifts') + ' to history. Last numbers show as hints next time.';
+  });
+
+  /* ---------- rest timer ---------- */
+  var restTotal = 120;
+  var restEl = $('rest');
+  var restTime = $('restTime');
+  var restFill = $('restFill');
+  var restLabel = $('restLabel');
+  var restEnd = 0;
+  var restTick = null;
+  var restHide = null;
+  var audioCtx = null;
+
+  function prepAudio() {
+    try {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      audioCtx = audioCtx || new AC();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+    } catch (e) {}
+  }
+  function beep() {
+    try {
+      if (!audioCtx) return;
+      var t = audioCtx.currentTime;
+      var o = audioCtx.createOscillator();
+      var g = audioCtx.createGain();
+      o.type = 'sine';
+      o.frequency.value = 880;
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(0.2, t + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.5);
+      o.connect(g);
+      g.connect(audioCtx.destination);
+      o.start(t);
+      o.stop(t + 0.55);
+    } catch (e) {}
+  }
+  function fmtClock(sec) { return Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0'); }
+  function stopRest() {
+    clearInterval(restTick);
+    restTick = null;
+    clearTimeout(restHide);
+    restEl.hidden = true;
+  }
+  function paintRest() {
+    var left = Math.max(0, Math.ceil((restEnd - Date.now()) / 1000));
+    restTime.textContent = fmtClock(left);
+    restFill.style.width = (100 - left / restTotal * 100) + '%';
+    if (left === 0) {
+      clearInterval(restTick);
+      restTick = null;
+      restLabel.textContent = 'Go';
+      beep();
+      try { if (navigator.vibrate) navigator.vibrate([200, 100, 200]); } catch (e) {}
+      restHide = setTimeout(stopRest, 6000);
+    }
+  }
+  function startRest() {
+    var secs = state.settings.rest;
+    if (!secs) return;
+    prepAudio();
+    clearInterval(restTick);
+    clearTimeout(restHide);
+    restTotal = secs;
+    restEnd = Date.now() + secs * 1000;
+    restLabel.textContent = 'Rest';
+    restEl.hidden = false;
+    paintRest();
+    restTick = setInterval(paintRest, 250);
+  }
+  $('restSkip').addEventListener('click', stopRest);
+  function addRest() {
+    if (restEl.hidden) return;
+    if (restTick) {
+      restEnd += 30000;
+      restTotal += 30;
+      paintRest();
+      return;
+    }
+    clearTimeout(restHide);
+    restTotal = 30;
+    restEnd = Date.now() + 30000;
+    restLabel.textContent = 'Rest';
+    paintRest();
+    restTick = setInterval(paintRest, 250);
+  }
+  $('restAdd').addEventListener('click', addRest);
+
+  function renderRestChips() {
+    var box = $('restChips');
+    box.replaceChildren();
+    REST_CHOICES.forEach(function (secs) {
+      box.append(h('button', {
+        type: 'button',
+        class: 'chipopt',
+        'aria-pressed': state.settings.rest === secs ? 'true' : 'false',
+        text: secs ? fmtClock(secs) : 'Off',
+        onclick: function () {
+          state.settings.rest = secs;
+          if (!secs) stopRest();
+          touch();
+          renderRestChips();
+        }
+      }));
+    });
+  }
+
+  /* ---------- backup ---------- */
+  var backupNote = $('backupNote');
+  var restoreBtn = $('restoreBtn');
+  var fileInput = $('restoreFile');
+  var pendingRestore = null;
+  var restoreTimer = null;
+
+  function saveFile(name, text) {
+    var c = window.claude;
+    if (c && c.use) {
+      return c.use('downloads').then(function (dl) {
+        if (!dl) throw new Error('unavailable');
+        return dl.save({ filename: name, data: text });
+      });
+    }
+    var url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = name;
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+    return Promise.resolve({ status: 'saved' });
+  }
+  $('exportBtn').addEventListener('click', function () {
+    var payload = JSON.stringify({ app: 'lift-log', exportedAt: new Date().toISOString(), state: state }, null, 1);
+    saveFile('lift-log-backup-' + isoToday() + '.json', payload).then(function () {
+      backupNote.textContent = 'Backup created. Keep the file somewhere safe, like Files or your email.';
+    }, function (err) {
+      backupNote.textContent = err && err.code === 'declined'
+        ? 'Backup cancelled.'
+        : 'Saving a file is not available in this view. Open the app in a browser to export.';
+    });
+  });
+
+  function clearPending() {
+    pendingRestore = null;
+    clearTimeout(restoreTimer);
+    restoreBtn.textContent = 'Restore from file';
+  }
+  restoreBtn.addEventListener('click', function () {
+    if (pendingRestore) {
+      state = pendingRestore;
+      clearPending();
+      touch();
+      renderAll();
+      backupNote.textContent = 'Backup restored.';
+      return;
+    }
+    fileInput.value = '';
+    fileInput.click();
+  });
+  fileInput.addEventListener('change', function () {
+    var f = fileInput.files && fileInput.files[0];
+    if (!f) return;
+    var reader = new FileReader();
+    reader.onload = function () {
+      try {
+        var data = JSON.parse(String(reader.result));
+        var src = data && data.state ? data.state : data;
+        if (!src || typeof src !== 'object' || !src.days) throw new Error('shape');
+        pendingRestore = normalize(src);
+        var lifts = Object.keys(pendingRestore.history).length;
+        restoreBtn.textContent = 'Tap again to replace my data';
+        backupNote.textContent = 'Backup found with history for ' + lifts + (lifts === 1 ? ' lift' : ' lifts') + '. Tapping again replaces what is on this device.';
+        clearTimeout(restoreTimer);
+        restoreTimer = setTimeout(function () { clearPending(); backupNote.textContent = ''; }, 10000);
+      } catch (e) {
+        clearPending();
+        backupNote.textContent = 'That file is not a Lift Log backup.';
+      }
+    };
+    reader.onerror = function () { backupNote.textContent = 'Could not read that file.'; };
+    reader.readAsText(f);
+  });
+
+  renderAll();
+  initRemote();
+})();
+</script>
+</body>
+</html>
